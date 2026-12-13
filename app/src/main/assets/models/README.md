@@ -10,6 +10,14 @@
 | `4_v6-0301.onnx` | 10,704,184 B | RTMPose 棋盘四角关键点检测 |
 | `nano_v3-0319.onnx` | 10,853,848 B | Swin 交叉点分类（16 类） |
 
+最快的获取方式（从本仓 `assets` 预发布直接拉取，与 CI 门禁同源）：
+
+```bash
+gh release download assets -R Silva6c/chess-dike \
+  --pattern "4_v6-0301.onnx" --pattern "nano_v3-0319.onnx" \
+  --dir app/src/main/assets/models --clobber
+```
+
 ## 来源
 
 模型与算法来源：[yolo12138/Chinese_Chess_Recognition](https://huggingface.co/spaces/yolo12138/Chinese_Chess_Recognition)（Hugging Face Space）。

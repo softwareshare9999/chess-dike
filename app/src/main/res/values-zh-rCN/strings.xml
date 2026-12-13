@@ -99,6 +99,7 @@
     <string name="assist_engine_onnx_short">ONNX 角点式</string>
     <string name="assist_engine_yolo_short">YOLO 检测式</string>
     <string name="assist_think_mode_label">思考制式</string>
+    <string name="assist_scan_label">扫描间隔 (ms)</string>
     <string name="assist_think_depth">深度制</string>
     <string name="assist_think_time">时间制</string>
     <string name="assist_bench_label">性能诊断</string>

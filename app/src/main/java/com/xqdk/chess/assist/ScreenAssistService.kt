@@ -84,10 +84,13 @@ class ScreenAssistService : Service() {
         const val EXTRA_RESULT_DATA = "result_data"
         private const val CHANNEL_ID = "assist_foreground"
         private const val NOTIF_ID = 1001
-        /** 快路径采样间隔（已定位棋盘且网格稳定时）：逐格模板帧只有个位数 ms，
-         *  100ms 采样可让"走子→3 帧确认"在 0.3~0.5s 内完成（原 220ms 采样
-         *  且确认期被误判为慢路径 1400ms，是走子后 2~3s 才跟上的主因之一）。 */
-        private const val MIN_FRAME_INTERVAL_MS = 100L
+        /** 扫描间隔默认值（设置项 [AssistConfig.scanIntervalMs] 未配置时使用）：
+         *  逐格模板帧只有个位数 ms，100ms 采样可让"走子→3 帧确认"在 0.3~0.5s 内
+         *  完成；连线页"扫描间隔"芯片可调到 40ms（≈25 次/秒，接近录屏产帧上限）。 */
+        private const val DEFAULT_SCAN_INTERVAL_MS = 100L
+        /** 模型整盘分类帧的间隔下限（热保护）：成本自适应 cost×2 通常已高于此值，
+         *  调小扫描间隔不会让整盘分类帧背靠背满载 */
+        private const val MODEL_FRAME_FLOOR_MS = 300L
         /** 慢路径采样间隔（棋盘未定位时全图定位推理重，低频采样）。
          *  ⚠历史语义已废勿据恢复："面板遮挡才放慢、抓帧前隐藏面板"是 FLAG_SECURE
          *  之前的隐身闪烁机制遗迹——FLAG_SECURE 后面板已从录屏合成剔除，遮挡与
@@ -332,15 +335,44 @@ class ScreenAssistService : Service() {
 
     // ==================== 识别节拍器（Cabinet RecognizePacer 同款，见类 KDoc）====================
     // 两次识别最短间隔 = max(下限, 上次实际成本×2) × 失败退避(≤8s)，burst 期收紧 cost×1.1。
-    // ONNX 走逐格模板快路径时单帧只有个位数 ms，下限放到 110ms 才能按 100ms 级节奏
-    // 跟踪走子；回退模型整盘分类（~100-180ms）或全图定位（~1s）时仍走 450ms 下限 +
-    // cost×2，不会背靠背满载。YOLO 回退引擎没有快路径，下限维持 500。
+    // 下限全部由"扫描间隔"设置派生（见 applyScanInterval）：逐格模板帧按扫描间隔跑，
+    // 模型整盘分类帧另有 MODEL_FRAME_FLOOR_MS 热保护 + cost×2 约束。扫描间隔调到 40ms
+    // 也不会让整盘分类背靠背满载；YOLO 回退引擎没有快路径，下限维持 500。
     private val onnxPacer = RecognizePacer(
-        minFloorMs = 450L, fastFloorMs = 110L, fastBurstFloorMs = 95L)
+        minFloorMs = DEFAULT_SCAN_INTERVAL_MS,
+        fastFloorMs = DEFAULT_SCAN_INTERVAL_MS,
+        fastBurstFloorMs = DEFAULT_SCAN_INTERVAL_MS)
     private val yoloPacer = RecognizePacer(minFloorMs = 500L)
     /** 按当前引擎取节拍器（帧回调/兜底 tick/识别闸口共用；仅 worker 线程访问） */
     private fun recognizePacer(): RecognizePacer =
         if (engineName == ENGINE_ONNX) onnxPacer else yoloPacer
+
+    /** 当前扫描间隔（ms）：设置项热生效，夹在 40..1000 */
+    private fun scanIntervalMs(): Long =
+        config.scanIntervalMs.toLong().coerceIn(
+            AssistConfig.MIN_SCAN_INTERVAL_MS.toLong(),
+            AssistConfig.MAX_SCAN_INTERVAL_MS.toLong())
+
+    /**
+     * 把扫描间隔应用到节拍器下限（设置变更/服务启动时调用；主线程或 worker 均可）。
+     *
+     * 语义：扫描间隔是"允许的最密节奏"，不是保证——节拍器仍按 cost×2 自适应。
+     * 快路径帧下限 = 扫描间隔（几 ms 的比对可满速跟帧）；模型帧下限取
+     * max(扫描间隔, [MODEL_FRAME_FLOOR_MS])，保住热保护。
+     */
+    private fun applyScanInterval() {
+        val scan = scanIntervalMs()
+        onnxPacer.updateFloors(
+            minFloorMs = maxOf(scan, MODEL_FRAME_FLOOR_MS),
+            fastFloorMs = scan,
+            fastBurstFloorMs = scan,
+        )
+        yoloPacer.updateFloors(
+            minFloorMs = maxOf(scan, 500L),
+            fastFloorMs = scan,
+            fastBurstFloorMs = scan,
+        )
+    }
 
     /**
      * 最近一次画面运动（帧差判真变化）时刻：停稳门槛依据（见 MOTION_SETTLE_MS）。
@@ -473,6 +505,9 @@ class ScreenAssistService : Service() {
         overlayScale = config.overlayScale
         // 空闲预计算（β）开关对齐持久化配置（默认开；连线页设置行热切换）
         precomputeEnabled = config.precomputeEnabled
+        // 扫描间隔设置（40~1000ms，默认 100）应用到节拍器下限：连线页芯片热切换。
+        // 经 workerHandler 投递——节拍器字段按线程模型只在 assist-worker 线程读写
+        workerHandler.post { applyScanInterval() }
         // 思考制式与时间档位对齐持久化配置（不在表内取默认 3 秒档并写回）
         searchModeIsTime = config.searchMode == "time"
         val tidx = timeLevels.indexOfFirst { it.second == config.searchTimeMs }
@@ -655,7 +690,8 @@ class ScreenAssistService : Service() {
         // 是走子后最关键的 3 帧，必须按快节奏采样——旧口径把确认期也算慢路径，
         // 采样间隔被拉到 1400ms，正是走子后 2~3s 才跟上的主因之一。
         val slowPath = sessionGrid == null
-        val interval = if (slowPath) OVERLAY_FRAME_INTERVAL_MS else MIN_FRAME_INTERVAL_MS
+        val scan = scanIntervalMs()
+        val interval = if (slowPath) maxOf(OVERLAY_FRAME_INTERVAL_MS, scan) else scan
         if (now - lastFrameTs < interval) {
             // 必须取走帧，否则 ImageReader 缓冲池占满后不再派发回调；
             // 取走后做轻量帧差（稀疏采样毫秒级）：真变化才标记（screenChangedSinceRec）
@@ -746,9 +782,13 @@ class ScreenAssistService : Service() {
                     }
                 }
             }
-            // burst 快速确认期用 90ms 细粒度：快路径帧只有个位数 ms，采样/节拍
-            // 相位损失直接体现为走子确认延迟；稳态仍 400ms（闸口反正会拦，粒度只影响响应延迟）
-            workerHandler.postDelayed(this, if (recognizePacer().isBursting()) 90L else FRAME_TICK_MS)
+            // 兜底 tick 的粒度就是确认链的实际节奏：有未消费变化/确认中/burst 期按
+            // 扫描间隔走（40ms 设置下 3 帧确认约 120ms 完成）；稳态 400ms 足够
+            //（闸口反正会拦，粒度只影响响应延迟）
+            val active = screenChangedSinceRec || tracker.unstableStreak > 0 ||
+                recognizePacer().isBursting()
+            val period = if (active) minOf(scanIntervalMs(), FRAME_TICK_MS) else FRAME_TICK_MS
+            workerHandler.postDelayed(this, period)
         }
     }
 
@@ -1165,6 +1205,22 @@ class ScreenAssistService : Service() {
             ponderCache.clear()
             lastPreFen = null
         }
+    }
+
+    /**
+     * 扫描间隔设置（连线页"扫描间隔"芯片，热生效）：40~1000ms，越小跟随越快、
+     * CPU 占用越高。写入配置并立即应用到节拍器下限（不必重启录屏）。
+     *
+     * 说明：Android 录屏由合成器按显示刷新率产帧（~16.7ms/帧），40ms ≈ 每 2~3 帧
+     * 处理一次；画面完全静止时合成器根本不产帧，此时"扫描"是重放最后一帧推进
+     * 多帧确认，不会额外消耗。实际节奏仍受 [RecognizePacer] 成本自适应约束。
+     */
+    fun setScanIntervalMs(ms: Int) {
+        config.scanIntervalMs = ms
+        // 节拍器字段按线程模型只在 assist-worker 线程写：主线程（按钮点击）这里投递
+        workerHandler.post { applyScanInterval() }
+        Log.i(TAG, "scan interval -> ${config.scanIntervalMs}ms")
+        diagLog?.appendEvent("扫描间隔", "${config.scanIntervalMs}ms")
     }
 
     /** 按配置初始化识别引擎；onnx 模型加载重（~21.5MB），放后台线程，期间帧走跳过逻辑 */

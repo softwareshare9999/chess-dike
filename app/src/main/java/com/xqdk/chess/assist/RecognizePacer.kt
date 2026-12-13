@@ -30,12 +30,23 @@ import java.util.Locale
  * 在该线程，见 ScreenAssistService 线程模型雷区注释），无跨线程访问。
  */
 class RecognizePacer(
-    private val minFloorMs: Long,
+    private var minFloorMs: Long,
     /** 快路径帧的常规下限（模板匹配几 ms，可跑 100ms 级节奏） */
-    private val fastFloorMs: Long = minFloorMs,
+    private var fastFloorMs: Long = minFloorMs,
     /** 快路径帧的 burst 下限 */
-    private val fastBurstFloorMs: Long = BURST_FLOOR_MS,
+    private var fastBurstFloorMs: Long = BURST_FLOOR_MS,
 ) {
+
+    /**
+     * 运行中调整下限（连线页"扫描间隔"设置热生效）：三档下限全部由扫描间隔派生，
+     * 快路径帧不再被节拍器额外加延迟；模型帧仍受成本自适应（cost×2）与
+     * [minFloorMs] 双重约束，扫描间隔调到 40ms 也不会让整盘分类背靠背满载。
+     */
+    fun updateFloors(minFloorMs: Long, fastFloorMs: Long, fastBurstFloorMs: Long) {
+        this.minFloorMs = minFloorMs
+        this.fastFloorMs = fastFloorMs
+        this.fastBurstFloorMs = fastBurstFloorMs
+    }
 
     companion object {
         /** 间隔硬上限：退避不应让"切回对局后恢复识别"等太久 */

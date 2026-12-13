@@ -101,6 +101,7 @@
     <string name="assist_engine_onnx_short">ONNX góc</string>
     <string name="assist_engine_yolo_short">YOLO</string>
     <string name="assist_think_mode_label">Chế độ tính</string>
+    <string name="assist_scan_label">Khoảng cách quét (ms)</string>
     <string name="assist_think_depth">Theo độ sâu</string>
     <string name="assist_think_time">Theo thời gian</string>
     <string name="assist_bench_label">Chẩn đoán hiệu năng</string>

@@ -37,6 +37,22 @@ class AssistConfig(context: Context) {
             sp.edit().putInt(KEY_FRAME_W, value.first).putInt(KEY_FRAME_H, value.second).apply()
         }
 
+    /**
+     * 识别扫描间隔（ms，40..1000，默认 100）：两次扫描之间最短的处理间隔
+     * （连线页"扫描间隔"芯片热切换）。
+     *
+     * 40ms ≈ 25 次/秒，接近录屏合成器的产帧上限（60fps ≈ 16.7ms/帧）；
+     * 40 以下没有意义——拿不到更多新画面，只是重复处理同一帧。实际节奏仍由
+     * [RecognizePacer] 的成本自适应（cost×2）兜底：一次扫描若花 30ms，间隔会被
+     * 自动拉回 60ms，调到 40ms 只会"尽力而为"，不会把 CPU 打满。
+     */
+    var scanIntervalMs: Int
+        get() = sp.getInt(KEY_SCAN_INTERVAL_MS, DEFAULT_SCAN_INTERVAL_MS)
+            .let { if (it in MIN_SCAN_INTERVAL_MS..MAX_SCAN_INTERVAL_MS) it else DEFAULT_SCAN_INTERVAL_MS }
+        set(value) {
+            sp.edit().putInt(KEY_SCAN_INTERVAL_MS, value.coerceIn(MIN_SCAN_INTERVAL_MS, MAX_SCAN_INTERVAL_MS)).apply()
+        }
+
     /** 稳定确认帧数（1..8） */
     var confirmCount: Int
         get() = sp.getInt(KEY_CONFIRM, 3).coerceIn(1, 8)
@@ -162,6 +178,7 @@ class AssistConfig(context: Context) {
 
     companion object {
         private const val KEY_RECOGNIZER_ENGINE = "recognizer_engine"
+        private const val KEY_SCAN_INTERVAL_MS = "scan_interval_ms"
         private const val KEY_FRAME_W = "frame_w"
         private const val KEY_FRAME_H = "frame_h"
         private const val KEY_CONFIRM = "confirm_count"
@@ -182,5 +199,10 @@ class AssistConfig(context: Context) {
         private const val KEY_PRECOMPUTE_ENABLED = "precompute_enabled"
         private const val KEY_LEARN_SIDE = "learn_side"
         private const val KEY_LEARN_SKILL = "learn_skill"
+
+        /** 扫描间隔上下限与默认值（默认 100ms：与旧固定行为一致；40ms ≈ 25 次/秒） */
+        const val MIN_SCAN_INTERVAL_MS = 40
+        const val MAX_SCAN_INTERVAL_MS = 1000
+        const val DEFAULT_SCAN_INTERVAL_MS = 100
     }
 }

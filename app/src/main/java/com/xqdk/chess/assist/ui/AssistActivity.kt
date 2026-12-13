@@ -237,6 +237,24 @@ class AssistActivity : LocaleAwareActivity() {
             service?.setRecognizerEngine(cfg.recognizerEngine)
         }
 
+        // 扫描间隔：两次识别之间的最短处理间隔（40/100/220/500ms，默认 100）。
+        // 逐格模板快路径单帧个位数 ms，40ms 可让走子后确认压到 0.2~0.3s；越小越耗电发热。
+        // 运行中热生效（服务在线即时应用；未绑定也先落盘，服务启动读到即生效）
+        val rgScan = findViewById<RadioGroup>(R.id.rg_scan_interval)
+        val scanOptions = mapOf(
+            40 to R.id.rb_scan_40,
+            100 to R.id.rb_scan_100,
+            220 to R.id.rb_scan_220,
+            500 to R.id.rb_scan_500,
+        )
+        findViewById<RadioButton>(scanOptions[cfg.scanIntervalMs] ?: R.id.rb_scan_100).isChecked = true
+        rgScan.setOnCheckedChangeListener { _, id ->
+            val ms = scanOptions.entries.firstOrNull { it.value == id }?.key
+                ?: return@setOnCheckedChangeListener
+            cfg.scanIntervalMs = ms
+            service?.setScanIntervalMs(ms)
+        }
+
         // 思考制式：深度制（默认，建议更强）/ 时间制（固定时长收束，节奏可预期）；
         // 运行中热切换——悬浮窗据此只显示对应制式的切换芯片（深度档或时长档）
         val rgMode = findViewById<RadioGroup>(R.id.rg_search_mode)

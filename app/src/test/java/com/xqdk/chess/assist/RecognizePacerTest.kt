@@ -255,4 +255,28 @@ class RecognizePacerTest {
         p.markEnd(now = 0, costMs = 20, ok = true, fast = true)
         assertEquals("快路径", p.describe())
     }
+
+    @Test
+    fun `运行中调整下限（扫描间隔）立即生效`() {
+        val p = RecognizePacer(minFloorMs = 100, fastFloorMs = 100, fastBurstFloorMs = 100)
+        p.markEnd(now = 10_000, costMs = 20, ok = true, fast = true)
+        assertEquals(100L, p.minIntervalMs())
+
+        // 调到 40ms：快路径帧按新下限放行
+        p.updateFloors(minFloorMs = 300, fastFloorMs = 40, fastBurstFloorMs = 40)
+        assertEquals(40L, p.minIntervalMs())
+        assertTrue(p.canRecognizeNow(now = 10_040))
+
+        // 模型帧仍受 minFloorMs 保护（热保护不受扫描间隔影响）
+        p.markEnd(now = 20_000, costMs = 20, ok = true, fast = false)
+        assertEquals(300L, p.minIntervalMs())
+    }
+
+    @Test
+    fun `扫描间隔 40ms 时成本自适应仍然生效`() {
+        val p = RecognizePacer(minFloorMs = 300, fastFloorMs = 40, fastBurstFloorMs = 40)
+        // 单帧 30ms：cost×2 = 60ms > 40ms 下限，自动收紧到 60ms，不会背靠背满载
+        p.markEnd(now = 10_000, costMs = 30, ok = true, fast = true)
+        assertEquals(60L, p.minIntervalMs())
+    }
 }

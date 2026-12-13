@@ -102,7 +102,8 @@ GB 级、线程全给、开局库命中秒回，手机只做采集与显示**几
 > （核心数的一半，给识别与系统留核）**都放在手机上跑。识别侧另有自适应节拍器
 > （画面变化后自动收紧、空闲时自动放宽）与停稳门槛（跳过走子动画帧），并带
 > **逐格模板快路径**：同一棋盘皮肤下，棋盘定位后每帧只对 90 个格子做小图比对
-> （毫秒级），走子后通常 0.3~0.5s 内跟上；模板拿不准时自动回退整盘模型识别。
+> （毫秒级），走子后通常 0.3~0.5s 内跟上（连线页**扫描间隔**可调到 40ms，
+> 约 0.2~0.3s）；模板拿不准时自动回退整盘模型识别。
 > 日常使用的响应与发热已明显优化；但**长时间连续连线（尤其夏季、边充边用、戴厚
 > 保护壳）仍会造成机身发热**；系统温控介入后 CPU 降频，**识别单帧耗时上升、建议
 > 更新变慢，引擎同深度出着也更慢**——这是单机全栈方案的固有代价，不是 Bug。
@@ -144,6 +145,27 @@ GB 级、线程全给、开局库命中秒回，手机只做采集与显示**几
 ./gradlew :app:assembleArmv8-dotprodRelease      # 推荐：dotprod 变体
 ./gradlew :app:assembleArmv8Release              # 兼容变体
 ./gradlew :app:testArmv8-dotprodDebugUnitTest    # 单元测试
+```
+
+Windows 一键脚本（等价于上面三步，产物另复制到仓库根 `apk\`）：
+
+```bat
+scripts\build-apk.bat          : 单测 + 双 flavor release + 复制 APK
+scripts\build-apk.bat debug    : 只出 debug 包（跳过单测，秒级）
+```
+Git Bash 对应入口为 `updateApk.sh`。构建前脚本会检查版权物是否就位，缺失时给出
+警告并提示拉取命令（缺 ONNX 模型会静默降级到 YOLO 引擎，务必留意）。
+
+版权物可用 `gh` 直接从本仓 `assets` 预发布拉取（校验值与 CI 门禁一致）：
+
+```bash
+gh release download assets -R Silva6c/chess-dike \
+  --pattern "4_v6-0301.onnx" --pattern "nano_v3-0319.onnx" \
+  --dir app/src/main/assets/models --clobber
+gh release download assets -R Silva6c/chess-dike \
+  --pattern "XQDK-obk.zip" --dir app/src/main/assets/databases --clobber
+# 然后按 BHDatabase.java 里的文件名改名：
+mv app/src/main/assets/databases/XQDK-obk.zip "app/src/main/assets/databases/桔库09.09.2023精修库.obk.zip"
 ```
 
 两个变体都内置 `armv8` 与 `armv8-dotprod` 两个引擎文件，运行时按 CPU 特性

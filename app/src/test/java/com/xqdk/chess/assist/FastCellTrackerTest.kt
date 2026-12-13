@@ -37,7 +37,11 @@ class FastCellTrackerTest {
             left + 8 * step, top + 9 * step,
         )
 
-        fun render(board: Array<IntArray>, forceRedAt: Pair<Int, Int>? = null): IntArray {
+        fun render(
+            board: Array<IntArray>,
+            forceRedAt: Pair<Int, Int>? = null,
+            rings: Set<Pair<Int, Int>> = emptySet(),
+        ): IntArray {
             val px = IntArray(width * height) { WOOD }
             drawLines(px)
             for (row in 0 until 10) {
@@ -50,7 +54,23 @@ class FastCellTrackerTest {
                     drawPiece(px, x(col), y(row), red, piece)
                 }
             }
+            // 上一步标记环：多数对弈 App 在起点/终点画圈（半径约 0.4 格，落在中心窗口外）
+            for ((row, col) in rings) drawRing(px, x(col), y(row), 40, MARK)
             return px
+        }
+
+        private fun drawRing(px: IntArray, cx: Int, cy: Int, radius: Int, color: Int) {
+            var prevX = Int.MIN_VALUE
+            var prevY = Int.MIN_VALUE
+            for (deg in 0 until 3600) {
+                val a = Math.toRadians(deg / 10.0)
+                val x = cx + (radius * Math.cos(a)).toInt()
+                val y = cy + (radius * Math.sin(a)).toInt()
+                if (x == prevX && y == prevY) continue
+                prevX = x
+                prevY = y
+                for (d in -1..1) set(px, x, y + d, color)
+            }
         }
 
         fun x(col: Int): Int = (left + col * step).toInt()
@@ -237,6 +257,25 @@ class FastCellTrackerTest {
     }
 
     @Test
+    fun `last move marker rings do not break matching`() {
+        // 真实对弈 App 会在上一步的起点/终点画标记圈（落在中心窗口之外）：
+        // 快路径必须照常判读，否则每帧都会回退模型、感知延迟回到秒级
+        val start = AssistBoard.canonicalStart()
+        val bank = FastCellTemplateBank()
+        bank.learn(start, features(sampler(), boardRenderer.render(start)))
+
+        val moved = AssistBoard.clone(start)
+        moved[7][4] = moved[7][1]
+        moved[7][1] = Piece.EMPTY
+        val marked = boardRenderer.render(moved, rings = setOf(7 to 1, 7 to 4))
+        val match = bank.match(features(sampler(), marked))
+        assertNotNull(match)
+        assertEquals(0, match!!.uncertainCells)
+        assertTrue(AssistBoard.equal(moved, match.raw))
+        assertEquals(32, match.pieceCount)
+    }
+
+    @Test
     fun `delta rule accepts one move or one capture`() {
         val start = AssistBoard.canonicalStart()
         val moved = AssistBoard.clone(start)
@@ -287,5 +326,6 @@ class FastCellTrackerTest {
         private val FACE = 0xFFF7EFDC.toInt()
         private val RED = 0xFFC02020.toInt()
         private val BLACK = 0xFF202020.toInt()
+        private val MARK = 0xFF2080D0.toInt()
     }
 }

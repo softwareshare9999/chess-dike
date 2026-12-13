@@ -276,6 +276,69 @@
             </RadioGroup>
         </LinearLayout>
 
+        <!-- 扫描间隔：两次识别之间的最短处理间隔（40~1000ms）。40ms ≈ 25 次/秒，
+             接近录屏合成器产帧上限；实际节奏仍由节拍器按单帧成本自适应放宽。
+             逐格模板快路径单帧个位数 ms，调到 40ms 可让走子后确认压到 0.2~0.3s；
+             代价是 CPU 占用与发热上升。 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/assist_scan_label"
+                android:textColor="@color/xq_ink_text"
+                android:textSize="13sp"
+                tools:ignore="HardcodedText" />
+
+            <RadioGroup
+                android:id="@+id/rg_scan_interval"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/rb_scan_40"
+                    style="@style/EngineChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="40"
+                    tools:ignore="HardcodedText" />
+
+                <RadioButton
+                    android:id="@+id/rb_scan_100"
+                    style="@style/EngineChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="100"
+                    tools:ignore="HardcodedText" />
+
+                <RadioButton
+                    android:id="@+id/rb_scan_220"
+                    style="@style/EngineChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="220"
+                    tools:ignore="HardcodedText" />
+
+                <RadioButton
+                    android:id="@+id/rb_scan_500"
+                    style="@style/EngineChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="500"
+                    tools:ignore="HardcodedText" />
+            </RadioGroup>
+        </LinearLayout>
+
         <!-- 思考制式：深度制（算到目标深度收束，建议更强）/ 时间制（固定时长收束，
              节奏可预期）。选择后悬浮窗只显示对应制式的切换芯片（深度档或时长档） -->
         <LinearLayout

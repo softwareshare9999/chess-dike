@@ -71,7 +71,7 @@ class FastCellTemplateBank {
     private val pieceCount = IntArray(Piece.BZU + 1)
     private val pieceCursor = IntArray(Piece.BZU + 1)
 
-    private val bgAll = Array(FastCellSampler.CELLS) { FloatArray(CellFeatureExtractor.GRID * CellFeatureExtractor.GRID) }
+    private val bgCore = Array(FastCellSampler.CELLS) { FloatArray(CellFeatureExtractor.CORE * CellFeatureExtractor.CORE) }
     private val bgRed = FloatArray(FastCellSampler.CELLS)
     private val bgMean = FloatArray(FastCellSampler.CELLS)
     private val bgFlat = BooleanArray(FastCellSampler.CELLS)
@@ -102,10 +102,10 @@ class FastCellTemplateBank {
                 val f = features[cell]
                 val piece = board[row][col]
                 if (piece == Piece.EMPTY) {
-                    f.all.copyInto(bgAll[cell])
+                    f.coreAll.copyInto(bgCore[cell])
                     bgRed[cell] = f.red
-                    bgMean[cell] = f.allMean
-                    bgFlat[cell] = f.allFlat
+                    bgMean[cell] = f.coreAllMean
+                    bgFlat[cell] = f.coreAllFlat
                     bgKnown[cell] = true
                 } else if (piece in 1..Piece.BZU) {
                     addVariant(piece, f)
@@ -145,7 +145,8 @@ class FastCellTemplateBank {
                 val f = features[cell]
                 val known = bgKnown[cell]
                 val bgScore = if (known) {
-                    similarity(f.all, f.allFlat, f.allMean, bgAll[cell], bgFlat[cell], bgMean[cell]) -
+                    similarity(f.coreAll, f.coreAllFlat, f.coreAllMean,
+                        bgCore[cell], bgFlat[cell], bgMean[cell]) -
                         colorPenalty(f.red, bgRed[cell])
                 } else NEG
                 val emptyByInk = !known && f.ink < EMPTY_INK_MAX
