@@ -64,7 +64,7 @@
     <string name="disclaimer_body">Phần mềm này (Tượng Kỳ Dick) là công cụ hỗ trợ học tập cờ tướng, chỉ dùng cho học tập cá nhân, ôn tập và giao lưu kỹ thuật. Vui lòng đọc kỹ các điều khoản sau trước khi sử dụng:\n\n1. Phần mềm chỉ nhận diện màn hình qua quyền ghi màn hình hệ thống và hiển thị gợi ý nước đi trên cửa sổ nổi; không có tự động đi quân, tiêm cảm ứng, dịch vụ trợ năng, Root/Xposed. Mọi nước đi do người chơi thao tác thủ công.\n\n2. Nghiêm cấm dùng phần mềm này cho bất kỳ giải đấu chính thức, ván có hệ số Elo, nền tảng cờ mạng hoặc cờ bạc nào vi phạm quy tắc nền tảng và pháp luật; mọi hậu quả do người dùng tự chịu.\n\n3. Phần mềm được cung cấp “nguyên trạng”, không bảo đảm tính sẵn sàng hay độ chính xác, và không chịu trách nhiệm với bất kỳ thiệt hại trực tiếp hay gián tiếp nào do việc sử dụng.\n\nNhấn “Đồng ý và tiếp tục” nghĩa là bạn đã đọc, hiểu và đồng ý với toàn bộ các điều khoản trên.</string>
     <string name="credits_body">Ghi nhận:\n· Dự án dựa trên mã nguồn mở “象棋鱼” (tác giả zfdang, GitHub: zfdang/chinese-chess-android);\n· Trọng số nhận diện quân YOLO từ dự án Vincentzyx/VinXiangQi;\n· Engine nhận diện ONNX hai bước (RTMPose góc + phân loại Swin) từ dự án Shirakawa-Kotone/chinese-chess-helper;\n· Nền tảng engine: đội Pikafish và DroidFish (Peter Österlund), giấy phép GPL-3.0.</string>
     <string name="about_title">Giới thiệu · Tượng Kỳ Dick</string>
-    <string name="about_body">Tượng Kỳ Dick XQDK v%1$s\n\nTính năng nổi bật:\n· Liên kết AI: nhận diện màn hình ONNX góc (chính) / YOLO không cần hiệu chỉnh, tự nhận hướng, gợi ý nước đi thời gian thực trên cửa sổ nổi, tra cứu khai cuộc, đa ứng viên và chế độ chỉnh tay khẩn cấp (chỉ nhận diện và gợi ý, không tự đi quân);\n· Tích hợp engine Pikafish và thư viện khai cuộc Cát Khố, chọn chế độ tính theo độ sâu hoặc theo thời gian.\n\n</string>
+    <string name="about_body">Tượng Kỳ Dick XQDK v%1$s\n\nTính năng nổi bật:\n· Chế độ học: đấu với máy Pikafish tích hợp, dạy sửa nước đi (quân ma + ba lời giải gợi ý), đường cong xu hướng, chọn đi đỏ/đen;\n· Liên kết AI: nhận diện màn hình ONNX góc (chính) / YOLO không cần hiệu chỉnh, tự nhận hướng, gợi ý nước đi thời gian thực trên cửa sổ nổi, tra cứu khai cuộc, đa ứng viên và chế độ chỉnh tay khẩn cấp (chỉ nhận diện và gợi ý, không tự đi quân);\n\n</string>
 
     <!-- ===== Assist page: buttons and steps ===== -->
     <string name="assist_title">Tượng Kỳ Dick · Hướng dẫn nhận diện liên kết</string>
@@ -140,6 +140,7 @@
     <!-- ===== Overlay panel ===== -->
     <string name="overlay_recognizing">Đang nhận diện</string>
     <string name="overlay_occluded">Che khuất bàn cờ, nên di chuyển</string>
+    <string name="overlay_occluded_coach">Cửa sổ bắt chiêu che bàn cờ, nên di chuyển</string>
     <string name="overlay_change_move">Đổi nước</string>
     <string name="overlay_multipv_n">%1$d biến</string>
     <string name="overlay_undo">Hối kỳ</string>
@@ -287,4 +288,33 @@
     <string name="num_7">7</string>
     <string name="num_8">8</string>
     <string name="num_9">9</string>
+
+    <!-- ===== v4.1 new UI (coach card / strength chip / overlay scale) ===== -->
+    <string name="learn_coach_label">Huấn luyện</string>
+    <string name="learn_strength_warm">Khởi động</string>
+    <string name="learn_strength_sparring">Luyện tập</string>
+    <string name="learn_strength_full">Thực chiến</string>
+    <string name="learn_strength_switch_title">Đổi cường độ đối thủ</string>
+    <string name="learn_strength_switch_msg">Chuyển sang mức %1$s (Pikafish trả nước theo cường độ này) sẽ mở ván mới. Xác nhận?</string>
+    <string name="learn_strength_switch_confirm">Đổi và mở ván mới</string>
+    <string name="coach_badge_bad">Chưa tốt</string>
+    <string name="coach_tier_brilliant">Nước hay</string>
+    <string name="coach_tier_good">Nước tốt</string>
+    <string name="coach_tier_steady">Vững vàng</string>
+    <string name="coach_tier_sacrifice">Hi sinh quân</string>
+    <string name="coach_tier_slight_loss">Hơi kém</string>
+    <string name="overlay_coach_toggle">Bắt chiêu</string>
+    <string name="overlay_scale_standard">Chuẩn</string>
+    <string name="overlay_scale_compact">Gọn</string>
+    <string name="overlay_scale_mini">Tí hon</string>
+    <string name="assist_overlay_scale_label">Cỡ cửa sổ nổi</string>
+
+    <!-- ===== Project identity (non-translatable): shared by About page / Manifest metadata ===== -->
+    <string name="app_author" translatable="false">Silva6c</string>
+    <string name="app_repo_url" translatable="false">https://github.com/Silva6c/chess-dike</string>
+    <string name="app_license" translatable="false">GPL-3.0</string>
+    <string name="about_copyright" translatable="false">Copyright (C) 2026 Silva6c</string>
+
+    <string name="about_project">Dự án: Tượng Kỳ Dick XQDK · Tác giả %1$s · %2$s\nMã nguồn: %3$s</string>
+    <string name="about_open_repo">Mở kho mã nguồn</string>
 </resources>

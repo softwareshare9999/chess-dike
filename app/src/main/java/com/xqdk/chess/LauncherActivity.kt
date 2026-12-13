@@ -1,3 +1,8 @@
+/*
+ * 象棋迪克 XQDK — https://github.com/Silva6c/chess-dike
+ * Copyright (C) 2026 Silva6c · SPDX-License-Identifier: GPL-3.0-only
+ * 本文件为象棋迪克自有代码；移除本声明后重新分发属于违反 GPL-3.0 的行为。
+ */
 package com.xqdk.chess
 
 import android.content.Intent
@@ -157,16 +162,27 @@ class LauncherActivity : LocaleAwareActivity() {
             .show()
     }
 
-    /** 关于：本地对话框（特色功能 + 免责声明 + 鸣谢），不依赖外部站点 */
+    /** 关于：本地对话框（特色功能 + 免责声明 + 鸣谢 + 项目版权/源码渠道），不依赖外部站点 */
     private fun showAboutDialog() {
+        val repoUrl = getString(R.string.app_repo_url)
         val text = getString(R.string.about_body, BuildConfig.VERSION_NAME) +
-            "\n" + getString(R.string.disclaimer_body) + "\n\n" +
+            getString(
+                R.string.about_project,
+                getString(R.string.app_author),
+                getString(R.string.app_license),
+                repoUrl
+            ) + "\n" +
+            getString(R.string.about_copyright) + "\n\n" +
+            getString(R.string.disclaimer_body) + "\n\n" +
             getString(R.string.credits_body)
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(R.string.about_title)
             .setIcon(R.drawable.ic_launcher)
             .setMessage(text)
             .setPositiveButton(R.string.i_know, null)
+            .setNeutralButton(R.string.about_open_repo) { _, _ ->
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repoUrl))) }
+            }
             .show()
     }
 

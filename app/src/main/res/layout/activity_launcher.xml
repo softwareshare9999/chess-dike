@@ -8,7 +8,7 @@
     android:fillViewport="true"
     android:scrollbars="none">
 
-    <LinearLayout
+    <com.xqdk.chess.ui.LauncherDecorLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
@@ -225,5 +225,5 @@
                 android:text="@string/update_check_button"
                 tools:ignore="HardcodedText" />
         </LinearLayout>
-    </LinearLayout>
+    </com.xqdk.chess.ui.LauncherDecorLayout>
 </ScrollView>

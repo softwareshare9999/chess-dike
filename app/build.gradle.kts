@@ -1,3 +1,8 @@
+/*
+ * 象棋迪克 XQDK — https://github.com/Silva6c/chess-dike
+ * Copyright (C) 2026 Silva6c · SPDX-License-Identifier: GPL-3.0-only
+ * 本文件为象棋迪克自有构建脚本；移除本声明后重新分发属于违反 GPL-3.0 的行为。
+ */
 import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -60,16 +65,14 @@ android {
         applicationId = "com.xqdk.chess"
         minSdk = 26
         targetSdk = 33
-        // versionCode 地板 43（2026-10-29 稳定版压平拍板）：公开仓压成「已有 23 笔 +
-        // 单笔稳定版」后 git 提交数回落到 24，而本批真机回归包是 vc43——不加地板
-        // 会让装过 vc43 的设备判版本降级、装不上（参照内阁 coerceAtLeast 做法）。
+        // versionCode 地板 63（2026-12-13 v4.1 压平拍板）：公开仓新一轮压平后 git
+        // 提交数回落到 33，而 v3.4 已发布 vc43、本轮真机回归包到 vc62——地板 43 会
+        // 让装过 vc62 的设备判版本降级、装不上，故抬到 63（last+1）。
         //
-        // 地板 43 是**永久**下限，不是"超过 43 就自动失效"：本 fork 用 merge 同步上游
-        // （不是 rebase/压平），每次同步只 +1 笔合并提交，提交数长期低于 43——若地板
-        // 随提交数增长消失，每次同步出包都会回落到同一个 versionCode，老设备无法
-        // 覆盖升级。历史实据：build-33 与 build-35 两个 Release 产物都是 vc43。
-        // 真正保证单调递增的是下方版本号来源（提交数 + BUILD_NUMBER），43 只兜无 git 构建。
-        val versionCodeBase = gitCommitCount.coerceAtLeast(43)
+        // 本 fork 用 merge 同步上游（不是 rebase/压平），每次同步只 +1 笔合并提交，
+        // 提交数长期低于地板值；真正保证单调递增的是下方版本号来源（提交数 +
+        // BUILD_NUMBER），地板只兜无 git 构建与压平后的回落。
+        val versionCodeBase = gitCommitCount.coerceAtLeast(63)
         val ciBuildNumber = providers.environmentVariable("BUILD_NUMBER")
             .map { it.trim().toInt() }.orNull ?: 0
         versionCode = versionCodeBase + ciBuildNumber
