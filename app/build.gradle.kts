@@ -65,7 +65,7 @@ android {
         applicationId = "com.xqdk.chess"
         minSdk = 26
         targetSdk = 33
-        // versionCode 地板 63（2026-12-13 v4.1 压平拍板）：公开仓新一轮压平后 git
+        // versionCode 地板 63（2026-12-13 v3.4.1 压平拍板）：公开仓新一轮压平后 git
         // 提交数回落到 33，而 v3.4 已发布 vc43、本轮真机回归包到 vc62——地板 43 会
         // 让装过 vc62 的设备判版本降级、装不上，故抬到 63（last+1）。
         //
