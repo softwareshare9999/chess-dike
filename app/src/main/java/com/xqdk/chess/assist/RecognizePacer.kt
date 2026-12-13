@@ -21,10 +21,21 @@ import java.util.Locale
  *    见 [markEnd]；
  * 3. 首次调用放行（无历史即无约束），[reset] 供引擎切换/重新抓屏时立即放行。
  *
+ * 快路径（2026-12-13）：[markEnd] 的 fast 标记把"逐格模板帧（个位数 ms）"与
+ * "模型整盘分类帧（~100-180ms）"分开记账——快帧用 [fastFloorMs]/快速 burst 下限，
+ * 慢帧仍用 [minFloorMs]/常规 burst 下限。同一套规则既支持 100ms 级走子跟踪，
+ * 又不会在模板失效回退模型时背靠背满载。
+ *
  * 【线程】所有方法只在 assist-worker 线程调用（帧回调/识别/兜底 tick 全串行
  * 在该线程，见 ScreenAssistService 线程模型雷区注释），无跨线程访问。
  */
-class RecognizePacer(private val minFloorMs: Long) {
+class RecognizePacer(
+    private val minFloorMs: Long,
+    /** 快路径帧的常规下限（模板匹配几 ms，可跑 100ms 级节奏） */
+    private val fastFloorMs: Long = minFloorMs,
+    /** 快路径帧的 burst 下限 */
+    private val fastBurstFloorMs: Long = BURST_FLOOR_MS,
+) {
 
     companion object {
         /** 间隔硬上限：退避不应让"切回对局后恢复识别"等太久 */
@@ -43,11 +54,15 @@ class RecognizePacer(private val minFloorMs: Long) {
     private var backoffMul = 1.0f
     /** burst 快速确认期剩余次数：画面变化后连续多帧收紧间隔，逐次消耗，耗尽回归常规 */
     private var burstRemain = 0
+    /** 上次识别是否走逐格模板快路径（决定用哪套下限） */
+    private var lastFast = false
 
     /** 当前允许的最短识别间隔（含成本自适应、burst 与退避） */
     fun minIntervalMs(): Long {
-        val adaptive = if (burstRemain > 0) maxOf(BURST_FLOOR_MS, lastRecCostMs * 11 / 10)
-                       else maxOf(minFloorMs, lastRecCostMs * 2)
+        val floor = if (lastFast) fastFloorMs else minFloorMs
+        val burstFloor = if (lastFast) fastBurstFloorMs else BURST_FLOOR_MS
+        val adaptive = if (burstRemain > 0) maxOf(burstFloor, lastRecCostMs * 11 / 10)
+                       else maxOf(floor, lastRecCostMs * 2)
         return minOf((adaptive * backoffMul).toLong(), MAX_INTERVAL_MS)
     }
 
@@ -77,7 +92,8 @@ class RecognizePacer(private val minFloorMs: Long) {
      * 两者都无则"常规"。识别闸口放行瞬间取值 = 本帧被放行时依据的节拍。
      */
     fun describe(): String {
-        val parts = ArrayList<String>(2)
+        val parts = ArrayList<String>(3)
+        if (lastFast) parts.add("快路径")
         if (burstRemain > 0) parts.add("burst余$burstRemain")
         // Locale.US：个别设备默认 Locale 小数点是逗号，诊断列格式要稳定
         if (backoffMul > 1.01f) parts.add("退避×" + String.format(Locale.US, "%.1f", backoffMul))
@@ -89,7 +105,8 @@ class RecognizePacer(private val minFloorMs: Long) {
         now - lastRecEndTs >= minIntervalMs()
 
     /**
-     * 识别结束记账：costMs = 本次实际耗时（含预处理），ok = 结果可用且合法。
+     * 识别结束记账：costMs = 本次实际耗时（含预处理），ok = 结果可用且合法，
+     * fast = 本帧是否走逐格模板快路径（决定下一帧用哪套下限，见类注释）。
      * 失败/非法立即拉长间隔（无需等下一帧再发现）。
      *
      * transient = 已定位棋盘对局中的瞬时失败（走子动画的悬空子过渡帧等）：
@@ -98,9 +115,11 @@ class RecognizePacer(private val minFloorMs: Long) {
      * 下限，走子→确认多等 ~1s）。棋盘外的失败（无棋盘/切 App）仍退避+消耗，
      * 防止桌面动画场景背靠背空转。
      */
-    fun markEnd(now: Long = System.currentTimeMillis(), costMs: Long, ok: Boolean, transient: Boolean = false) {
+    fun markEnd(now: Long = System.currentTimeMillis(), costMs: Long, ok: Boolean,
+                transient: Boolean = false, fast: Boolean = false) {
         lastRecEndTs = now
         lastRecCostMs = costMs.coerceIn(0L, MAX_INTERVAL_MS)
+        lastFast = fast
         if ((ok || !transient) && burstRemain > 0) burstRemain--
         if (ok) {
             backoffMul = 1.0f
@@ -115,5 +134,6 @@ class RecognizePacer(private val minFloorMs: Long) {
         lastRecCostMs = 0L
         backoffMul = 1.0f
         burstRemain = 0
+        lastFast = false
     }
 }

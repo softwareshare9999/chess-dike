@@ -201,4 +201,58 @@ class RecognizePacerTest {
         p.markEnd(now = 2000, costMs = 200, ok = true)
         assertEquals("常规", p.describe())
     }
+
+    // ==================== 快路径（逐格模板帧）下限 ====================
+
+    @Test
+    fun `快路径帧使用快下限`() {
+        val p = RecognizePacer(minFloorMs = 450, fastFloorMs = 110, fastBurstFloorMs = 95)
+        p.markEnd(now = 10_000, costMs = 20, ok = true, fast = true)
+        assertEquals(110L, p.minIntervalMs())
+        assertFalse(p.canRecognizeNow(now = 10_050))
+        assertTrue(p.canRecognizeNow(now = 10_110))
+    }
+
+    @Test
+    fun `回退模型帧用模型下限`() {
+        val p = RecognizePacer(minFloorMs = 450, fastFloorMs = 110, fastBurstFloorMs = 95)
+        p.markEnd(now = 10_000, costMs = 150, ok = true, fast = false)
+        assertEquals(450L, p.minIntervalMs()) // max(450, 150×2)
+        p.markEnd(now = 10_450, costMs = 20, ok = true, fast = true)
+        assertEquals(110L, p.minIntervalMs())
+    }
+
+    @Test
+    fun `快路径 burst 下限 95ms`() {
+        val p = RecognizePacer(minFloorMs = 450, fastFloorMs = 110, fastBurstFloorMs = 95)
+        p.requestBurst()
+        p.markEnd(now = 10_000, costMs = 20, ok = true, fast = true)
+        assertEquals(95L, p.minIntervalMs())
+        // 回退模型帧即使 burst 也走常规 burst 下限 300
+        p.markEnd(now = 10_095, costMs = 150, ok = true, fast = false)
+        assertEquals(300L, p.minIntervalMs())
+    }
+
+    @Test
+    fun `快路径失败退避仍生效`() {
+        val p = RecognizePacer(minFloorMs = 450, fastFloorMs = 110, fastBurstFloorMs = 95)
+        p.markEnd(now = 10_000, costMs = 20, ok = false, fast = false)
+        assertEquals(675L, p.minIntervalMs()) // 450×1.5
+    }
+
+    @Test
+    fun `reset 清快路径标记`() {
+        val p = RecognizePacer(minFloorMs = 450, fastFloorMs = 110, fastBurstFloorMs = 95)
+        p.markEnd(now = 10_000, costMs = 20, ok = true, fast = true)
+        assertEquals(110L, p.minIntervalMs())
+        p.reset()
+        assertEquals(450L, p.minIntervalMs())
+    }
+
+    @Test
+    fun `describe 标注快路径`() {
+        val p = RecognizePacer(minFloorMs = 450, fastFloorMs = 110)
+        p.markEnd(now = 0, costMs = 20, ok = true, fast = true)
+        assertEquals("快路径", p.describe())
+    }
 }

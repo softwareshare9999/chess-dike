@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.res.AssetManager
 import android.util.Log
+import com.xqdk.chess.gamelogic.Piece
 import java.nio.FloatBuffer
 
 /**
@@ -110,6 +111,28 @@ class OnnxBoardRecognizer(
     fun invalidateCorners() {
         cachedCorners = null
         lastFullPoseAt = 0L
+        // 连续失败/连续非法时模板本身已不可信（可能是换皮肤/换 App），一并作废，
+        // 由下一帧模型路径重新学习
+        fastBank.clear()
+        sampledRaw = null
+        lastRaw = null
+    }
+
+    /**
+     * 服务层确认局面后调用：用"本帧"的逐格特征学习模板（快路径的初始化/刷新入口）。
+     *
+     * 调用点有两类，都是"标签可信"的帧：①跟踪器确认为新局面（NEW_BOARD/NEW_GAME）；
+     * ②本帧与已确认局面完全一致（SAME_BOARD）——后者让角点复检/几何变化清空模板后
+     * 能立刻用下一帧的模型结果恢复快路径，不必等下一次走子确认。
+     *
+     * @param screenRaw 可信局面的屏幕 raw 布局（[OnnxResult.screenRaw] 原样回传）
+     */
+    @Synchronized
+    fun onBoardConfirmed(screenRaw: Array<IntArray>) {
+        val sampled = sampledRaw ?: return
+        if (!sameRaw(sampled, screenRaw)) return
+        fastBank.learn(sampled, fastFeatures)
+        lastRaw = sampled
     }
 
     /**
@@ -126,6 +149,8 @@ class OnnxBoardRecognizer(
         val avgLogit: Double,
         val pieceCount: Int,
         val elapsedMs: Long,
+        /** true = 逐格模板快路径（几 ms 级）；false = 模型整盘分类 */
+        val fast: Boolean = false,
     )
 
     private val ortEnv: OrtEnvironment by lazy { OrtEnvironment.getEnvironment() }
@@ -154,6 +179,28 @@ class OnnxBoardRecognizer(
     private var simccX: FloatArray? = null
     private var simccY: FloatArray? = null
     private var logits: FloatArray? = null
+
+    // ==================== 快速逐格模板路径（2026-12-13） ====================
+    // 背景：整盘 Swin 每帧都要 450×500 透视 + 280×315 缩放 + 10MB 模型前向
+    //（真机 ~100-180ms），单帧成本把识别节拍器下限压在 1s 级；而棋盘几何在
+    // 一局内是固定的。模板路径只对 90 个格子各取 32×32 小图做比对（个位数 ms），
+    // 让节拍器可以按 100ms 级节奏连跑，走子后 0.3~0.5s 内确认。
+    // 快路径只负责"同一皮肤、同一几何下的帧间跟踪"：模板来自模型确认过的帧
+    //（[onBoardConfirmed]），任何不确定/大改动/几何变化都立刻回退模型路径，
+    // 正确性始终由模型兜底。
+    private val fastBank = FastCellTemplateBank()
+    private var fastSampler: FastCellSampler? = null
+    private var fastSamplerCorners: FloatArray? = null
+    private var fastSamplerW = 0
+    private var fastSamplerH = 0
+    private val fastFeatures = Array(FastCellSampler.CELLS) { CellFeature() }
+    private val fastPatch = IntArray(FastCellSampler.CELLS * FastCellSampler.PATCH_PIXELS)
+
+    /** 最近一次识别（模型或快路径）采样出的 raw 布局；服务确认局面后据此学习模板 */
+    private var sampledRaw: Array<IntArray>? = null
+
+    /** 最近一次可信识别的 raw 布局：快路径只接受"至多 [FastBoardDelta.MAX_CHANGED_CELLS] 格"的增量 */
+    private var lastRaw: Array<IntArray>? = null
 
     /**
      * 直接内存 FloatBuffer。【雷区】onnxruntime 的 createTensor 对 direct 缓冲
@@ -228,6 +275,11 @@ class OnnxBoardRecognizer(
     fun release() {
         loaded = false
         cachedCorners = null
+        fastBank.clear()
+        fastSampler = null
+        fastSamplerCorners = null
+        sampledRaw = null
+        lastRaw = null
         try { poseSession?.close() } catch (_: Throwable) {}
         try { clsSession?.close() } catch (_: Throwable) {}
         poseSession = null; clsSession = null
@@ -275,9 +327,25 @@ class OnnxBoardRecognizer(
                 recheckDue -> "(recheck)"
                 else -> "(reuse)"
             }
+            // 快速逐格模板路径（主力）：几何稳定（缓存复用）且模板可用时，本帧只做
+            // 90 次小图比对（个位数 ms）。任何不确定——模板缺失、大改动、结构非法、
+            // 颜色拿不准——都返回 null 落到下面的模型路径，正确性由模型兜底。
+            if (reuse != null && !recheckDue && fastBank.active) {
+                val fast = tryFastRecognize(frame, corners, start)
+                if (fast != null) {
+                    poseTag = "(fast)"
+                    lastFailReason = null
+                    return fast
+                }
+            }
+            // 模型路径顺带采样逐格特征：服务确认局面后 onBoardConfirmed 用它学模板
+            val sampleT0 = if (profiling) System.nanoTime() else 0L
+            val sampled = sampleCells(frame, corners)
+            if (profiling) tClsPrep += System.nanoTime() - sampleT0
             val warped = warpBoard(frame, corners)
             val (raw, avg, pieces) = classifyCells(warped)
             if (pieces < MIN_PIECES) {
+                sampledRaw = null
                 Log.d(TAG, "onnx pieces too few: $pieces")
                 lastFailReason = "棋子过少($pieces)"
                 return null
@@ -298,6 +366,9 @@ class OnnxBoardRecognizer(
                         tPoseRun / 1_000_000, tBoardWarp / 1_000_000,
                         tClsPrep / 1_000_000, tClsRun / 1_000_000, System.currentTimeMillis() - start))
             }
+            // 模板学习源与快路径增量基线：都取"本帧模型结果"（与返回给服务的一致）
+            sampledRaw = if (sampled) raw else null
+            lastRaw = raw
             val r = OnnxResult(raw, canonical, orientation, box, avg, pieces,
                 System.currentTimeMillis() - start)
             lastFailReason = null
@@ -312,6 +383,91 @@ class OnnxBoardRecognizer(
             lastPoseTag = poseTag
         }
         return result
+    }
+
+    // ==================== 快速逐格模板路径 ====================
+
+    /**
+     * 快路径单帧识别：采样 90 格 → 模板比对 → 结构/增量校验。
+     * 任一环节不过关返回 null，由调用方回退模型路径（正确性兜底）。
+     */
+    private fun tryFastRecognize(
+        frame: Frame,
+        corners: FloatArray,
+        start: Long,
+    ): OnnxResult? {
+        var t = if (profiling) System.nanoTime() else 0L
+        if (!sampleCells(frame, corners)) return null
+        if (profiling) tClsPrep += System.nanoTime() - t
+        t = if (profiling) System.nanoTime() else 0L
+        val match = fastBank.match(fastFeatures)
+        if (profiling) tClsRun += System.nanoTime() - t
+        if (match == null || match.uncertainCells > 0) return null
+        if (match.pieceCount < MIN_PIECES) {
+            lastFailReason = "快路径棋子过少(${match.pieceCount})"
+            return null
+        }
+        val contentOrient = DetectionBoardMapper.detectOrientation(match.raw)
+            ?: run { lastFailReason = "快路径朝向未定"; return null }
+        val canonical = DetectionBoardMapper.toCanonical(match.raw, contentOrient)
+        // 结构非法（如两将照面）直接交模型复核，别让快路径把幻觉局面送进确认链
+        if (AssistBoard.validate(canonical).isNotEmpty()) return null
+        // 增量校验：真实走子最多动 2 格且子数不会凭空增加；超出说明换局/误读
+        if (!FastBoardDelta.plausible(lastRaw, match.raw)) return null
+        val orientation = DetectionBoardMapper.screenOrientation(corners, contentOrient)
+        sampledRaw = match.raw
+        lastRaw = match.raw
+        return OnnxResult(
+            match.raw, canonical, orientation, boxOfCorners(corners),
+            match.avgScore, match.pieceCount,
+            System.currentTimeMillis() - start, fast = true,
+        )
+    }
+
+    /** 采样 90 格并提取特征到复用缓冲（模型路径也调用，用于确认后学习模板） */
+    private fun sampleCells(frame: Frame, corners: FloatArray): Boolean {
+        val sampler = ensureFastSampler(frame, corners) ?: return false
+        sampler.sample(frame.argb, fastPatch)
+        var offset = 0
+        for (i in 0 until FastCellSampler.CELLS) {
+            CellFeatureExtractor.extract(fastPatch, offset, fastFeatures[i])
+            offset += FastCellSampler.PATCH_PIXELS
+        }
+        return true
+    }
+
+    /**
+     * 取（必要时重建）采样计划。几何变化意味着格距/尺度全变，旧模板与增量基线
+     * 必须一并作废——否则会拿旧尺度的描述子去比新画面，判读全是噪声。
+     */
+    private fun ensureFastSampler(frame: Frame, corners: FloatArray): FastCellSampler? {
+        val current = fastSampler
+        if (current != null && fastSamplerW == frame.width && fastSamplerH == frame.height &&
+            FastCellSampler.sameCorners(fastSamplerCorners, corners)
+        ) return current
+        val built = try {
+            FastCellSampler(frame.width, frame.height, corners)
+        } catch (t: Throwable) {
+            Log.w(TAG, "fast sampler build failed", t)
+            return null
+        }
+        fastSampler = built
+        fastSamplerCorners = corners.copyOf()
+        fastSamplerW = frame.width
+        fastSamplerH = frame.height
+        fastBank.clear()
+        sampledRaw = null
+        lastRaw = null
+        return built
+    }
+
+    private fun sameRaw(a: Array<IntArray>, b: Array<IntArray>): Boolean {
+        if (a.size != b.size) return false
+        for (row in a.indices) {
+            if (a[row].size != b[row].size) return false
+            for (col in a[row].indices) if (a[row][col] != b[row][col]) return false
+        }
+        return true
     }
 
     // ==================== 第一步：RTMPose 角点检测 ====================

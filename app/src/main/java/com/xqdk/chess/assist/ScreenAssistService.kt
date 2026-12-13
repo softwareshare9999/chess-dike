@@ -84,12 +84,15 @@ class ScreenAssistService : Service() {
         const val EXTRA_RESULT_DATA = "result_data"
         private const val CHANNEL_ID = "assist_foreground"
         private const val NOTIF_ID = 1001
-        private const val MIN_FRAME_INTERVAL_MS = 220L
-        /** 慢路径采样间隔（棋盘未定位/识别不稳定时全图定位推理重，低频采样）。
+        /** 快路径采样间隔（已定位棋盘且网格稳定时）：逐格模板帧只有个位数 ms，
+         *  100ms 采样可让"走子→3 帧确认"在 0.3~0.5s 内完成（原 220ms 采样
+         *  且确认期被误判为慢路径 1400ms，是走子后 2~3s 才跟上的主因之一）。 */
+        private const val MIN_FRAME_INTERVAL_MS = 100L
+        /** 慢路径采样间隔（棋盘未定位时全图定位推理重，低频采样）。
          *  ⚠历史语义已废勿据恢复："面板遮挡才放慢、抓帧前隐藏面板"是 FLAG_SECURE
          *  之前的隐身闪烁机制遗迹——FLAG_SECURE 后面板已从录屏合成剔除，遮挡与
          *  识别无关（间隔条件里的遮挡判断已删，见 onImageAvailable slowPath） */
-        private const val OVERLAY_FRAME_INTERVAL_MS = 1400L
+        private const val OVERLAY_FRAME_INTERVAL_MS = 900L
         /** 建议成熟阈值：最佳着法连续未变化的时长，超过即视为"定着"（绿箭头） */
         private const val SUGGEST_STABLE_MS = 1200L
         /** 建议渲染节流：info 流（depth/bestmove 变化即推）高频到达时合并悬浮窗重绘——
@@ -104,12 +107,13 @@ class ScreenAssistService : Service() {
         private const val CHANGE_RATIO_PAGE = 0.25f
         /** 帧循环兜底 tick 周期（Cabinet 同款）：画面静止后合成器不再产帧、回调停摆，
          *  确认链（多帧一致）靠它重放 lastFrame 推进，否则走子后永远"正在识别棋盘…" */
-        private const val FRAME_TICK_MS = 700L
+        private const val FRAME_TICK_MS = 400L
         /** 停稳门槛：画面刚运动过（走子动画/切页过渡）时等该时长静默再识别——
-         *  过渡帧推理出来的是错误局面，白烧一轮还污染确认链（Cabinet 同款） */
-        private const val MOTION_SETTLE_MS = 200L
+         *  过渡帧推理出来的是错误局面，白烧一轮还污染确认链（Cabinet 同款）。
+         *  快路径单帧几 ms，门槛不必再按模型帧的 200ms 给（多等一帧就是多 200ms 延迟） */
+        private const val MOTION_SETTLE_MS = 100L
         /** 停稳等待硬上限：常驻闪烁源导致等不到停稳时按此兜底放行，防永久卡死 */
-        private const val MOTION_SETTLE_MAX_MS = 800L
+        private const val MOTION_SETTLE_MAX_MS = 500L
         /** 诊断识别行的零段耗时（YOLO 引擎无五段计时，写入时五段列全 0） */
         private val SEG_NS_ZERO = longArrayOf(0L, 0L, 0L, 0L, 0L)
         /**
@@ -328,8 +332,11 @@ class ScreenAssistService : Service() {
 
     // ==================== 识别节拍器（Cabinet RecognizePacer 同款，见类 KDoc）====================
     // 两次识别最短间隔 = max(下限, 上次实际成本×2) × 失败退避(≤8s)，burst 期收紧 cost×1.1。
-    // ONNX 下限 1000 / YOLO 下限 500：全图定位帧真机 ~1s，固定小间隔等于背靠背满载。
-    private val onnxPacer = RecognizePacer(minFloorMs = 1000L)
+    // ONNX 走逐格模板快路径时单帧只有个位数 ms，下限放到 110ms 才能按 100ms 级节奏
+    // 跟踪走子；回退模型整盘分类（~100-180ms）或全图定位（~1s）时仍走 450ms 下限 +
+    // cost×2，不会背靠背满载。YOLO 回退引擎没有快路径，下限维持 500。
+    private val onnxPacer = RecognizePacer(
+        minFloorMs = 450L, fastFloorMs = 110L, fastBurstFloorMs = 95L)
     private val yoloPacer = RecognizePacer(minFloorMs = 500L)
     /** 按当前引擎取节拍器（帧回调/兜底 tick/识别闸口共用；仅 worker 线程访问） */
     private fun recognizePacer(): RecognizePacer =
@@ -644,10 +651,10 @@ class ScreenAssistService : Service() {
         // 永远没有自家面板，抓帧全程无需"隐藏-恢复"动作，原 alpha=0 → sleep(60) →
         // 抓帧 → alpha=1 机制整体删除（那是悬浮窗每 1.4s 消失重现闪烁的本体，
         // 也曾阻塞 assist-worker 线程并存在隐藏/抓帧无栅栏的识别污染）。
-        // 慢路径保留降频语义（遮挡条件删除——FLAG_SECURE 后遮挡与识别无关）：
-        // 棋盘未定位/识别不稳定时全图定位推理很重，低频采样
-        val trackingUnstable = tracker.unstableStreak > 0
-        val slowPath = sessionGrid == null || trackingUnstable
+        // 慢路径只用于"棋盘未定位"（全图定位推理很重）。确认期（unstableStreak>0）
+        // 是走子后最关键的 3 帧，必须按快节奏采样——旧口径把确认期也算慢路径，
+        // 采样间隔被拉到 1400ms，正是走子后 2~3s 才跟上的主因之一。
+        val slowPath = sessionGrid == null
         val interval = if (slowPath) OVERLAY_FRAME_INTERVAL_MS else MIN_FRAME_INTERVAL_MS
         if (now - lastFrameTs < interval) {
             // 必须取走帧，否则 ImageReader 缓冲池占满后不再派发回调；
@@ -739,9 +746,9 @@ class ScreenAssistService : Service() {
                     }
                 }
             }
-            // burst 快速确认期用 150ms 细粒度：间隔下限 300ms 时 tick 相位损失减半，
-            // 走子→确认链每一环都省一截；稳态仍 700ms（闸口反正会拦，粒度只影响响应延迟）
-            workerHandler.postDelayed(this, if (recognizePacer().isBursting()) 150L else FRAME_TICK_MS)
+            // burst 快速确认期用 90ms 细粒度：快路径帧只有个位数 ms，采样/节拍
+            // 相位损失直接体现为走子确认延迟；稳态仍 400ms（闸口反正会拦，粒度只影响响应延迟）
+            workerHandler.postDelayed(this, if (recognizePacer().isBursting()) 90L else FRAME_TICK_MS)
         }
     }
 
@@ -1000,8 +1007,9 @@ class ScreenAssistService : Service() {
         val eng = onnxEngine
         if (eng == null || !eng.loaded) return // 模型加载中/已回退：跳帧
         val now = System.currentTimeMillis()
-        // 节拍器闸口：间隔 = max(1s, 上次成本×2) × 失败退避。真机全图定位帧 ~1s 时
-        // 自动拉长到 2~4s，杜绝背靠背推理；burst 期收紧为 cost×1.1 保持确认节奏
+        // 节拍器闸口：间隔 = max(下限, 上次成本×2) × 失败退避。逐格模板帧（fast）
+        // 下限 110ms、模型整盘分类帧 450ms、全图定位帧按 cost×2 自动拉长到 2~4s，
+        // 杜绝背靠背推理；burst 期收紧为 cost×1.1 保持确认节奏
         if (!onnxPacer.canRecognizeNow(now)) return
         // 放行节拍快照：此刻的 pacer 状态即本帧被放行依据（识别行"节拍"列）
         val pace = onnxPacer.describe()
@@ -1060,9 +1068,10 @@ class ScreenAssistService : Service() {
         diagLog?.appendRecognize(now, eng.lastPoseTag, eng.lastSegmentsNs(), cost, pace,
             ok = issuesEmpty, failReason = if (issuesEmpty) null else "非法×${result.issues.size}")
         // 记账：合法帧成功；非法帧在已定位棋盘下按过渡帧记账（不退避不烧 burst，
-        // Cabinet 同款——悬空子被错读的过渡帧是确认路上的必要重试而非画面异常）
+        // Cabinet 同款——悬空子被错读的过渡帧是确认路上的必要重试而非画面异常）。
+        // fast 标记决定下一帧用哪套下限（逐格模板 110ms / 模型 450ms）
         onnxPacer.markEnd(now = System.currentTimeMillis(), costMs = cost,
-            ok = issuesEmpty, transient = issuesEmpty || sessionGrid != null)
+            ok = issuesEmpty, transient = issuesEmpty || sessionGrid != null, fast = r.fast)
         if (issuesEmpty) {
             invalidStreak = 0
             sessionGrid = grid
@@ -1081,6 +1090,9 @@ class ScreenAssistService : Service() {
         when (tracker.onFrame(result)) {
             BoardTracker.Event.NEW_BOARD, BoardTracker.Event.NEW_GAME -> {
                 cropUnstableStreak = 0
+                // 确认即"学模板"：下一帧起快路径可用（模板来自确认帧本身，逐格特征
+                // 已在 recognize 里采样好，无需二次识别）
+                eng.onBoardConfirmed(r.screenRaw)
                 onBoardConfirmed()
             }
             BoardTracker.Event.UNSTABLE -> {
@@ -1090,11 +1102,14 @@ class ScreenAssistService : Service() {
             }
             BoardTracker.Event.SAME_BOARD -> {
                 screenChangedSinceRec = false
+                // 与已确认局面一致的帧是"可信标注"：顺手刷新模板（角点复检/几何变化
+                // 清模板后靠它恢复快路径，不必等下一次走子确认）
+                eng.onBoardConfirmed(r.screenRaw)
             }
         }
-        // 成功但仍未确认（候选累积中）：续 burst 保持 300ms 级确认节奏——角点缓存
-        // 复用帧很便宜（实测 ~180ms），常规下限 1s 会把开局首次确认拖到 2s+；
-        // 确认完成后不再续，burst 逐帧耗尽自然回归稳态（无空转风险）
+        // 成功但仍未确认（候选累积中）：续 burst 保持快节奏——快路径帧几 ms，
+        // 模型帧 ~100-180ms，常规下限会把开局首次确认拖慢；确认完成后不再续，
+        // burst 逐帧耗尽自然回归稳态（无空转风险）
         if (issuesEmpty && tracker.confirmed == null) onnxPacer.requestBurst(4)
     }
 
@@ -1549,7 +1564,7 @@ class ScreenAssistService : Service() {
 
     /**
      * 遮挡几何重算（worker 线程）：沿变化才 postRender（渲染事件驱动，无 TTL 无计时器）。
-     * 调用点：onImageAvailable 入口（每真实帧）、frameTick（每 700ms 兜底——合成器
+     * 调用点：onImageAvailable 入口（每真实帧）、frameTick（每 400ms 兜底——合成器
      * 停帧后 ImageReader 不再回调，网格由 tick 重放路径更新时本函数是唯一刷新通道，
      * 缺它则黄字冻结在旧值；2026-11-20 误报轮补齐）、拖动结束（松手即刷新）。
      */

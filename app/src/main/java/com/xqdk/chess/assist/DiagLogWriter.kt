@@ -190,7 +190,8 @@ class DiagLogWriter(context: Context) {
      * "识别异常缓慢"的关键数据）。
      *
      * @param ts       识别开始时间戳（行时间取结束时刻更贴近耗时语义，由调用方传）
-     * @param poseTag  定位方式：""=全图定位 / "(reuse)"=角点缓存复用 / "(recheck)"=复检 /
+     * @param poseTag  定位方式/帧类型：""=全图定位 / "(reuse)"=角点缓存复用 / "(recheck)"=复检 /
+     *                 "(fast)"=逐格模板快路径（clsPrep/clsRun 两列分别为采样/匹配耗时）/
      *                 "yolo"=YOLO 引擎 / "?"=定位失败帧
      * @param segNs    五段纳秒 [poseWarp, poseRun, boardWarp, clsPrep, clsRun]（YOLO 全 0）
      * @param totalMs  单帧总耗时 ms（含预处理）
