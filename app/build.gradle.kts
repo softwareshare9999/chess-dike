@@ -65,14 +65,14 @@ android {
         applicationId = "com.xqdk.chess"
         minSdk = 26
         targetSdk = 33
-        // versionCode 地板 63（2026-12-13 v3.4.1 压平拍板）：公开仓新一轮压平后 git
-        // 提交数回落到 33，而 v3.4 已发布 vc43、本轮真机回归包到 vc62——地板 43 会
-        // 让装过 vc62 的设备判版本降级、装不上，故抬到 63（last+1）。
+        // versionCode 地板 77（2026-12-28 v3.5 压平拍板）：公开仓新一轮压平后 git
+        // 提交数回落到 34，而 v3.4.1 已发布 vc63、本轮真机回归包到 vc76——地板 63 会
+        // 让装过 vc76 的设备判版本降级、装不上，故抬到 77（last+1）。
         //
         // 本 fork 用 merge 同步上游（不是 rebase/压平），每次同步只 +1 笔合并提交，
         // 提交数长期低于地板值；真正保证单调递增的是下方版本号来源（提交数 +
         // BUILD_NUMBER），地板只兜无 git 构建与压平后的回落。
-        val versionCodeBase = gitCommitCount.coerceAtLeast(63)
+        val versionCodeBase = gitCommitCount.coerceAtLeast(77)
         val ciBuildNumber = providers.environmentVariable("BUILD_NUMBER")
             .map { it.trim().toInt() }.orNull ?: 0
         versionCode = versionCodeBase + ciBuildNumber

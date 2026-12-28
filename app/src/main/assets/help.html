@@ -11,16 +11,31 @@
   li { margin:4px 0; }
   .disclaimer { background:#3a2a2a; border:1px solid #b06a6a; border-radius:8px; padding:10px 12px; margin-top:20px; font-size:13px; }
   .credits { color:#9fb3c8; font-size:12px; margin-top:16px; }
+  /* 新手引导入口框（2026-12-27）：两个按钮由应用内拦截并触发本地演示，不发生网页跳转。
+     当入口用的文字不做裸高亮链接，做成描边按钮（至少要有边框）；inline-block + nowrap
+     保证窄屏折行时整颗按钮换行、不在词内断开 */
+  .guide-entry { background:#26303d; border:1px solid #8a7a34; border-radius:8px; padding:10px 12px; margin:12px 0 0; font-size:14px; }
+  .guide-entry a { display:inline-block; white-space:nowrap; color:#ffd54f; text-decoration:none; font-weight:bold;
+      line-height:1.4; border:1px solid #c9ab3c; border-radius:8px; padding:7px 14px; margin:8px 8px 1px 0;
+      background:rgba(255,213,79,0.07); }
+  .guide-entry a:active { background:rgba(255,213,79,0.2); }
 </style>
 </head>
 <body>
 <h1>Tượng Kỳ Dick · Hướng dẫn sử dụng</h1>
+
+<p class="guide-entry"><b>Lần đầu sử dụng?</b><br>
+  <a href="xqdk://guide/start">Làm theo hướng dẫn cho người mới</a>
+  <a href="xqdk://guide/tour">Giải thích nút cửa sổ nổi</a>
+</p>
 
 <h2>Trang phân nhánh khi mở app</h2>
 <ul>
   <li>Mở ứng dụng sẽ vào trang phân nhánh: nhấn <b>Chế độ học</b> (đấu với máy + dạy sửa nước đi)
       hoặc <b>Chế độ liên kết</b> (nhận diện màn hình + gợi ý trên cửa sổ nổi) để vào chức năng tương ứng;
       mục trợ giúp, giới thiệu và kiểm tra cập nhật đều ở trang này.</li>
+  <li>Sau khi cài mới lần đầu, ứng dụng sẽ tự động trình diễn một lượt <b>hướng dẫn người mới</b> (có thể bỏ qua bất cứ lúc nào); muốn xem lại,
+      hãy nhấn «Làm theo hướng dẫn cho người mới» ở đầu trang này.</li>
 </ul>
 
 <h2>Chế độ học (đấu với máy · dạy sửa nước đi)</h2>
@@ -92,6 +107,8 @@
       <b>Cập nhật</b> (sửa bên đi), <b>Chớp</b> (ngắt tìm kiếm hiện tại, nhận ngay phương án tốt nhất), <b>Dừng/Đóng</b> (đóng cần xác nhận lần hai);</li>
   <li>Trang liên kết cho phép chuyển nóng engine nhận diện (ONNX góc / YOLO), chế độ tính (độ sâu/thời gian — cửa sổ nổi chỉ hiện đúng mức tương ứng); giao diện cửa sổ nổi (Kính tối / Đen OLED / Giấy sáng) chuyển ngay bên dưới mục chế độ tính;</li>
   <li>Chạm bàn cờ nhỏ để đổi ứng viên; gợi ý ổn định hiện mũi tên xanh, tạm định là xanh dương.</li>
+  <li><b>Giải thích nút trên panel</b>: ý nghĩa từng nút của cửa sổ nổi — nhấn «Giải thích nút cửa sổ nổi» ở đầu trang này, hoặc trong khu cài đặt trang liên kết nhấn «Giải thích các nút cửa sổ nổi» — sẽ xem trước một panel cửa sổ nổi ngay trong trang và tô sáng giải thích từng nút một,
+      không cần quyền gì, không khởi động ghi màn hình.</li>
   <li><b>Chẩn đoán hiệu năng</b> (khu cài đặt trang liên kết): bật khi thấy nhận diện chậm đi; ứng dụng tạo tệp XQDK_诊断_*.md trong thư mục Download của hệ thống và ghi rõ vị trí,
       liên tục ghi lại tham số phiên, sự kiện (nạp/chuyển/tự phục hồi engine, xác nhận bàn cờ), thời gian từng phân đoạn và nhịp của mỗi khung hình nhận diện,
       tiến trình tìm kiếm của engine, đồng thời định kỳ tổng hợp thống kê (thành công/thất bại, trung bình/P50/P95); tắt công tắc hoặc thoát liên kết sẽ tự kết thúc,
@@ -111,8 +128,8 @@
       Cửa sổ kéo được (nhớ vị trí qua các phiên), khi che bàn cờ bảng chính sẽ có chữ vàng nhắc; bật không ảnh
       hưởng gợi ý bảng chính và các chức năng khác, mở lại phiên mặc định tắt. Khi nhận diện không ổn định hoặc
       thất bại thì không lên tiếng (không giải thích quân ma).</li>
-  <li><b>Kiểm tra cập nhật</b> (chân trang phiên bản ở trang phân nhánh): nhấn thủ công để tra bản chính thức trên GitHub (không tự động kiểm tra);
-      phát hiện bản mới sẽ hiện hộp thoại và có thể mở trang tải xuống. Việc tra cứu cần môi trường mạng truy cập được GitHub, khi thất bại sẽ báo lý do.</li>
+  <li><b>Kiểm tra cập nhật</b> (chân trang phiên bản ở trang phân nhánh): khi có bản mới, nút sẽ sáng chấm đỏ — mỗi ngày tối đa một lần, khi khởi động nguội ứng dụng tự động âm thầm tra bản GitHub chính thức (không hiện hộp thoại, thất bại không làm phiền); nhấn nút để kiểm tra ngay lập tức, phát hiện bản mới sẽ hiện hộp thoại và có thể mở trang tải xuống.
+      Việc tra cứu cần môi trường mạng truy cập được GitHub; kiểm tra thủ công thất bại sẽ báo lý do.</li>
 </ul>
 
 <h2>Định giá hình thái của engine (số liệu tiêu chí phía nghiên cứu · giao diện không hiển thị)</h2>

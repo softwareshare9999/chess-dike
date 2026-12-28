@@ -16,6 +16,12 @@
     <string name="confirm_q">Xác nhận?</string>
     <string name="i_know">Đã hiểu</string>
 
+    <!-- ===== Update badge (v3.5) ===== -->
+    <!-- Accessibility label for the update button when a newer build is known -->
+    <string name="check_update_new_version">Kiểm tra cập nhật (có bản mới)</string>
+    <!-- Chip in the assist settings: previews the overlay panel and highlights each button -->
+    <string name="assist_panel_tour">Giải thích các nút cửa sổ nổi</string>
+
     <!-- ===== Language ===== -->
     <string name="language">Ngôn ngữ</string>
     <string name="language_vietnamese">Tiếng Việt</string>
@@ -86,6 +92,7 @@
     <string name="assist_step_running">Đang chạy</string>
     <string name="assist_step_ondemand">Theo nhu cầu</string>
     <string name="assist_step_pending">Chờ cấp quyền</string>
+    <string name="assist_projection_stopped">Ghi màn hình đã bị dừng, vui lòng bắt đầu lại</string>
 
     <string name="assist_perm_overlay_title">Quyền cửa sổ nổi</string>
     <string name="assist_perm_overlay_ok">Đã cấp · có thể thay đổi trong cài đặt hệ thống</string>
@@ -183,6 +190,8 @@
     <string name="status_recognizing_board">Đang nhận diện bàn cờ…\nHãy để bàn cờ hiện đầy đủ, không bị che</string>
     <string name="status_unstable">Nhận diện không ổn định\nHãy để bàn cờ hiện đầy đủ, không bị che\nTự động phục hồi khi hình ảnh ổn định</string>
     <string name="status_capture_expired">Quyền ghi màn hình đã hết hiệu lực\nVui lòng về trang liên kết và nhấn bắt đầu lại</string>
+    <string name="status_capture_start_failed">Khởi động ghi màn hình thất bại\nVui lòng về trang liên kết và nhấn bắt đầu lại</string>
+    <string name="status_geometry_changed">Kích thước hiển thị thay đổi\nĐang nhận diện lại bàn cờ</string>
     <string name="status_onnx_fail_yolo">Tải engine ONNX thất bại\nĐã chuyển sang nhận diện YOLO</string>
     <string name="status_engine_warming">Engine đang khởi động…</string>
     <string name="status_engine_thinking">Engine đang tính…</string>
@@ -244,6 +253,7 @@
     <string name="engine_start_failed">Khởi động engine thất bại: %1$s (vui lòng kết nối lại)</string>
     <string name="engine_unknown_reason">nguyên nhân không rõ</string>
     <string name="engine_search_error">Engine tìm kiếm bất thường, đang tự phục hồi…</string>
+    <string name="engine_fatal_error">Luồng phân tích bất thường (%1$s), vui lòng kết nối lại</string>
     <string name="engine_create_failed">Không tạo được engine pikafish</string>
     <string name="engine_exited">Tiến trình engine thoát bất ngờ</string>
     <string name="engine_uci_timeout">Engine không phản hồi lời chào (uciok), thường do CPU/tương thích</string>

@@ -14,6 +14,11 @@
     <string name="confirm_q">确认?</string>
     <string name="i_know">我知道了</string>
 
+    <!-- ===== 更新红点（v3.5） ===== -->
+    <string name="check_update_new_version">检查更新（有新版本）</string>
+    <!-- 连线页设置区「面板按钮说明」芯片：在预览面板上逐按钮高亮讲解 -->
+    <string name="assist_panel_tour">面板按钮说明</string>
+
     <!-- ===== 语言 ===== -->
     <string name="language">语言</string>
     <string name="language_vietnamese">越南语</string>
@@ -84,6 +89,7 @@
     <string name="assist_step_running">运行中</string>
     <string name="assist_step_ondemand">按需</string>
     <string name="assist_step_pending">待授权</string>
+    <string name="assist_projection_stopped">录屏已停止，请重新开始</string>
 
     <string name="assist_perm_overlay_title">悬浮窗权限</string>
     <string name="assist_perm_overlay_ok">已授权 · 可随时在系统设置中更改</string>
@@ -181,6 +187,8 @@
     <string name="status_recognizing_board">正在识别棋盘…\n请让棋盘完整无遮挡</string>
     <string name="status_unstable">识别不稳定\n请让棋盘完整无遮挡\n画面稳定后自动恢复</string>
     <string name="status_capture_expired">录屏授权已失效\n请回连线页重新点击开始</string>
+    <string name="status_capture_start_failed">录屏启动失败\n请回连线页重新点击开始</string>
+    <string name="status_geometry_changed">显示尺寸变化\n正在重新识别棋盘</string>
     <string name="status_onnx_fail_yolo">ONNX 引擎加载失败\n已回退 YOLO 识别</string>
     <string name="status_engine_warming">引擎预热中…</string>
     <string name="status_engine_thinking">引擎思考中…</string>
@@ -242,6 +250,7 @@
     <string name="engine_start_failed">引擎启动失败：%1$s（请重新连线重试）</string>
     <string name="engine_unknown_reason">未知原因</string>
     <string name="engine_search_error">引擎搜索异常，正在自愈…</string>
+    <string name="engine_fatal_error">分析线程异常（%1$s），请重新连线</string>
     <string name="engine_create_failed">无法创建 pikafish 引擎</string>
     <string name="engine_exited">引擎进程意外退出</string>
     <string name="engine_uci_timeout">引擎握手超时（uciok），多为 CPU/兼容性问题</string>

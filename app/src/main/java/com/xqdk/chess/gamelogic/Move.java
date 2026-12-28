@@ -5,6 +5,7 @@ import static java.lang.Math.abs;
 
 import java.io.Serializable;
 import java.util.HashMap;
+import java.util.Locale;
 
 public class Move implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -41,7 +42,7 @@ public class Move implements Serializable {
         @Override public String prefixMid() { return "中"; }
         @Override public String unknown() { return "未知动作"; }
         @Override public String redNumeral(int n) { return arabicToChineseMap.get(n); }
-        @Override public String blackNumeral(int n) { return String.format("%d", n); }
+        @Override public String blackNumeral(int n) { return String.format(Locale.US, "%d", n); }
     };
 
     /** 全局记号器（进程级；界面语言切换时由 MoveNotation 重装） */
@@ -135,7 +136,9 @@ public class Move implements Serializable {
         char s, e;
         s = (char)('a' + fromPosition.x);
         e = (char)('a' + toPosition.x);
-        String result = String.format("%c%d%c%d", s, 9 - fromPosition.y, e, 9 - toPosition.y);
+        // Locale.US：%d 在阿拉伯语/波斯语等默认 Locale 下会产出本地数字，
+        // UCI 引擎只认 ASCII（本文件所有着法串的 %d 同此，2026-12-20 Locale 残留修复）
+        String result = String.format(Locale.US, "%c%d%c%d", s, 9 - fromPosition.y, e, 9 - toPosition.y);
         return result;
     }
 
@@ -292,9 +295,10 @@ public class Move implements Serializable {
         }
         // 三个以上兵在一条纵线上：最前面的兵用“一”代替“前”，以后依次是“二”、“三”、“四”和“五”；
         if(Piece.isRed(piece)){
+            // %s 不受 Locale 影响（纯中文数字），无需钉 Locale
             return String.format("%s",arabicToChineseMap.get(index));
         } else {
-            return String.format("%d",index);
+            return String.format(Locale.US, "%d",index);
         }
     }
 

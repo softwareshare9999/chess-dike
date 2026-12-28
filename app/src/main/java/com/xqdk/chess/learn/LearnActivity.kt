@@ -21,6 +21,7 @@ import androidx.core.content.ContextCompat
 import com.xqdk.chess.R
 import com.xqdk.chess.assist.AssistConfig
 import com.xqdk.chess.assist.ScreenAssistService
+import com.xqdk.chess.guide.GuideHost
 import com.xqdk.chess.i18n.LocaleAwareActivity
 
 /**
@@ -191,7 +192,15 @@ class LearnActivity : LocaleAwareActivity() {
         assistBound = bindService(intent, assistConnection, Context.BIND_AUTO_CREATE)
     }
 
+    override fun onResume() {
+        super.onResume()
+        // 新手引导进行中才挂蒙层，否则零开销（见 GuideHost）
+        GuideHost.attach(this)
+    }
+
     override fun onPause() {
+        // 蒙层只跟当前页：离开即卸，回到任一页面时续接
+        GuideHost.detach(this)
         super.onPause()
         // 退出即存档（返回/切后台/页面被杀都安全）：captureSave 任意状态可捕捉，
         // 开新局后存的是新局快照，无需显式清理旧档
@@ -432,6 +441,8 @@ class LearnActivity : LocaleAwareActivity() {
         // 强度芯片文本=当前档名（opponentSkill 反查表；未知值兜底实战）
         btnStrength.text = skillLevels.firstOrNull { it.second == controller.opponentSkill }
             ?.first?.let { getString(it) } ?: getString(R.string.learn_strength_full)
+        // 教练卡显隐会改变引导挖洞目标的位置：通知蒙层重测（未在引导中则零开销）
+        GuideHost.pageChanged()
     }
 
     /** 终局类型 → 本地化文案（controller 为纯逻辑不持 Context，文案在 UI 层拼） */
